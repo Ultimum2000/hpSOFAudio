@@ -1,5 +1,11 @@
 # hpSOFAudio — internal microphone array (SOF DMIC) driver for HP Tiger Lake laptops on macOS
 
+> **hpSOFAudio is a fork of [LatSOFAudio](https://github.com/shubhambanekar/LatSOFAudio)**,
+> via macintelk's Tiger Lake fork ([macintelk/LatSOFAudio](https://github.com/macintelk/LatSOFAudio)),
+> which in turn derives from DexterSLamb's [CmlSOFAudio](https://github.com/DexterSLamb/CmlSOFAudio).
+> All credit for the SOF bring-up goes to those projects; this fork adds 4-mic
+> DMIC support for HP Tiger Lake laptops.
+
 hpSOFAudio is a fork of [LatSOFAudio](https://github.com/macintelk/LatSOFAudio)
 that brings up the **4-microphone digital array** of the HP EliteBook x360
 1040 G8 under macOS. The kext loads Sound Open Firmware (SOF) on the Intel
