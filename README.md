@@ -1,3 +1,136 @@
+# hpSOFAudio — internal microphone array (SOF DMIC) driver for HP Tiger Lake laptops on macOS
+
+hpSOFAudio is a fork of [LatSOFAudio](https://github.com/macintelk/LatSOFAudio)
+that brings up the **4-microphone digital array** of the HP EliteBook x360
+1040 G8 under macOS. The kext loads Sound Open Firmware (SOF) on the Intel
+audio DSP, configures both PDM controllers and exposes a **4-channel**
+CoreAudio input device. AppleHDA keeps the Realtek codec (speakers and
+headphones) untouched.
+
+Everything below the line at the end of this section is the upstream README,
+kept for its architecture notes and debugging history.
+
+## Tested hardware
+
+| | |
+|---|---|
+| Machine | HP EliteBook x360 1040 G8 |
+| CPU | Intel Core i7-1185G7 (Tiger Lake) |
+| Audio DSP | Intel cAVS 2.5, PCI device 0xA0C8 |
+| Codec | Realtek ALC285 — driven by AppleHDA/AppleALC, not by this kext |
+| macOS | Tahoe 26.x (tested on 26.7.2) |
+| Bootloader | OpenCore |
+
+No other machine has been tested.
+
+## Status
+
+**1.0.1 — 4-channel DMIC capture verified on 2026-12-06** (one machine):
+
+- The DSP firmware boots and the topology loads (8 OK, 0 FAIL).
+- CoreAudio shows the device as the default input with 4 channels at 48 kHz.
+- In a 10 s test recording all four channels carry their own live signal.
+  The RMS level of each channel is within about 2 dB of the same
+  microphones recorded under Linux SOF on this machine. (The 2-channel
+  upstream build was about 13-15 dB lower.)
+- The microphone re-arms after sleep/wake.
+- Speakers and headphones still work.
+
+What changed from upstream: the DMIC DAI configuration now enables both
+PDM controllers (PDM0 + PDM1), capture runs at 4 channels S32 / 48 kHz
+(HDA stream format 0x0043), and the CoreAudio engine has 4 input channels.
+All values come from this laptop's own Linux SOF IPC traffic.
+
+## Requirements
+
+- OpenCore `Kernel -> Quirks -> DisableIoMapper = true`. With VT-d active,
+  the DSP's DMA is dropped without any error (see the upstream notes below).
+- Install into **/Library/Extensions** (the Auxiliary Kernel Collection),
+  **not** OpenCore `Kernel -> Add`. The kext links against
+  `com.apple.iokit.IOAudioFamily`, which on macOS Tahoe exists only in the
+  System Kernel Collection. OpenCore injects into the Boot Kernel
+  Collection, where that dependency cannot resolve, so OpenCore silently
+  drops the kext.
+- The SOF firmware `sof-tgl.ri` (not included in this repository), from
+  [sof-bin releases](https://github.com/thesofproject/sof-bin/releases),
+  placed in `kext/LatSOFAudio/Firmware/`.
+- Xcode or the Command Line Tools to build.
+
+## Build
+
+```bash
+cd kext                     # build.sh must run from kext/ (relative .incbin path)
+cp /path/to/sof-tgl.ri LatSOFAudio/Firmware/
+zsh build.sh                # -> kext/LatSOFAudio.kext
+```
+
+Built from tag `v1.0.1-g8` with the firmware used on the test machine,
+the kext binary was byte-identical to the verified build
+(sha256 `785f83f68b335b1f9df8eb931dbe1063ef6a72f594675d54158e68b7c46ad80c`).
+A different `sof-tgl.ri` gives a different hash.
+
+## Install
+
+Back up any installed copy first, then:
+
+```bash
+sudo rm -rf /Library/Extensions/LatSOFAudio.kext
+sudo ditto kext/LatSOFAudio.kext /Library/Extensions/LatSOFAudio.kext
+sudo chown -R root:wheel /Library/Extensions/LatSOFAudio.kext
+sudo find /Library/Extensions/LatSOFAudio.kext -type d -exec chmod 0755 {} +
+sudo find /Library/Extensions/LatSOFAudio.kext -type f -exec chmod 0644 {} +
+sudo chmod 0755 /Library/Extensions/LatSOFAudio.kext/Contents/MacOS/LatSOFAudio
+sudo kmutil load -p /Library/Extensions/LatSOFAudio.kext
+```
+
+If macOS asks, allow it in System Settings -> Privacy & Security, then
+reboot. Check after the reboot:
+
+```bash
+kextstat | grep -i latsof            # com.hackintosh.LatSOFAudio (1.0.1)
+ioreg -l -w0 | grep -E 'FW-Ready|Topology'
+system_profiler SPAudioDataType | grep -A6 'LatSOF DMIC'
+```
+
+The `INSTALL/LatSOFAudio.kext.zip` in this repository is the **upstream
+2-channel 1.0.0 build**, kept as upstream had it. Build from source to get the
+4-channel driver.
+
+### Rollback
+
+Remove `/Library/Extensions/LatSOFAudio.kext`, restore your backup copy (or
+reinstall the upstream build) with the same commands as above, run
+`sudo kmutil load -p` on it, and reboot.
+
+## Known limits
+
+- **Tiger Lake and SOF IPC3 only.** Tested on one HP model.
+- The **channel count and PDM layout are fixed in the code** (2 PDM
+  controllers, 4 channels), not read from the machine's ACPI NHLT table.
+  Other laptops with a different microphone layout need code changes.
+- The 4 channels are exposed raw (no beamforming and no stereo downmix).
+  Many apps only read channels 1-2, which are the same microphone pair as
+  the upstream 2-channel build.
+- The default software gain (+30 dB) is high: loud or close sounds reach
+  0 dBFS and clip.
+- Names are not changed in the code yet: the bundle id is still
+  `com.hackintosh.LatSOFAudio`, the classes are still `LatSOF*`, and the
+  device reports the manufacturer "Dell Latitude 3410". That keeps this
+  release byte-identical to the verified build. The rename (bundle id,
+  manufacturer string -> HP) is planned for **1.1** and needs its own
+  install test.
+
+## Based on
+
+DexterSLamb/CmlSOFAudio -> shubhambanekar/LatSOFAudio (Dell Latitude 3410)
+-> macintelk/LatSOFAudio (Tiger Lake build) -> hpSOFAudio.
+See [CREDITS.md](CREDITS.md) and [NOTICE](NOTICE). Licenses are unchanged
+(see [LICENSE](LICENSE), [LICENSE.sof](LICENSE.sof), NOTICE).
+
+---
+
+*Upstream README (LatSOF-Audio), unchanged:*
+
 # LatSOF-Audio — Sound Open Firmware (SOF) DMIC microphone driver for macOS
 
 **Bring Intel Smart Sound Technology (SST / cAVS) digital microphones (DMIC) to macOS — as a real, native IOAudio input device.**

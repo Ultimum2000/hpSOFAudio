@@ -84,6 +84,21 @@ For honesty's sake, the contributions specific to this project are:
   `DEBUGGING-LOG.md` Phase 8), including the `-67030` diagnosis — a
   file-permission fault that masquerades as a code-signing policy rejection.
 
+## hpSOFAudio fork — HP EliteBook x360 1040 G8 4-DMIC support
+
+Lineage: DexterSLamb/CmlSOFAudio -> shubhambanekar/LatSOFAudio (Dell Latitude
+3410) -> macintelk/LatSOFAudio (Tiger Lake build) -> hpSOFAudio. Everything
+listed in the sections above belongs to those projects.
+
+Added in this fork, by Ultimum2000:
+
+- 4-microphone support for the HP EliteBook x360 1040 G8: both PDM
+  controllers enabled in the DMIC DAI configuration, 4-channel capture
+  (S32, 48 kHz, HDA stream format 0x0043) carried through to a 4-input
+  CoreAudio engine.
+- All values were taken from the same machine's own Linux SOF IPC
+  traffic (DAI_CONFIG and PCM_PARAMS messages), not guessed.
+
 ## Licence
 
 BSD-3-Clause, matching the parent project. See `LICENSE`.
