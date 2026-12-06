@@ -6,8 +6,7 @@
 > All credit for the SOF bring-up goes to those projects; this fork adds 4-mic
 > DMIC support for HP Tiger Lake laptops.
 
-hpSOFAudio is a fork of [LatSOFAudio](https://github.com/macintelk/LatSOFAudio)
-that brings up the **4-microphone digital array** of the HP EliteBook x360
+hpSOFAudio brings up the **4-microphone digital array** of the HP EliteBook x360
 1040 G8 under macOS. The kext loads Sound Open Firmware (SOF) on the Intel
 audio DSP, configures both PDM controllers and exposes a **4-channel**
 CoreAudio input device. AppleHDA keeps the Realtek codec (speakers and
@@ -61,6 +60,15 @@ All values come from this laptop's own Linux SOF IPC traffic.
   [sof-bin releases](https://github.com/thesofproject/sof-bin/releases),
   placed in `kext/LatSOFAudio/Firmware/`.
 - Xcode or the Command Line Tools to build.
+
+## Full audio setup (HP EliteBook x360 1040 G8)
+
+hpSOFAudio drives only the internal DMIC array on the Intel DSP. Speakers and
+the headphone jack go through the Realtek ALC285 codec via AppleALC with
+layout-id 41 (boot-arg `alcid=41`, or `layout-id` = 41 in DeviceProperties).
+Layout 41 is submitted upstream in
+[acidanthera/AppleALC#988](https://github.com/acidanthera/AppleALC/pull/988);
+until it ships in an AppleALC release, build AppleALC from that PR's branch.
 
 ## Build
 
