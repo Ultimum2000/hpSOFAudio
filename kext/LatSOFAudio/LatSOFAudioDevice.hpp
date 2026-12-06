@@ -52,11 +52,11 @@ enum {
 #define kLatSOF_BufferFrames    16384
 #define kLatSOF_BytesPerFrame   4       // S16 stereo (playback)
 #define kLatSOF_BufferSize      (kLatSOF_BufferFrames * kLatSOF_BytesPerFrame)
-// DMIC capture: 2ch S32 @ 48 kHz — this driver's DMA format (SDxFMT 0x0041,
-// 32-bit container). Linux hw_params for the same PCM negotiates S16/2ch;
-// the earlier "4ch" claim here was from the reference driver's board.
-#define kLatSOF_CapChannels     2
-#define kLatSOF_CapBytesPerFrame (kLatSOF_CapChannels * 4)  // 8 (2ch × S32)
+// DMIC capture: 4ch S32 @ 48 kHz (SDxFMT 0x0043, 32-bit container).
+// G8 STAGE 6: the HP EliteBook x360 1040 G8 has 4 DMICs on 2 PDM controllers
+// (NHLT: 4; Linux sof-hda-generic-4ch.tplg, arecord hw:0,6 -c 4 S32_LE).
+#define kLatSOF_CapChannels     4
+#define kLatSOF_CapBytesPerFrame (kLatSOF_CapChannels * 4)  // 16 (4ch × S32)
 #define kLatSOF_CapBufferSize   (kLatSOF_BufferFrames * kLatSOF_CapBytesPerFrame)
 
 class LatSOFAudioUserClient;

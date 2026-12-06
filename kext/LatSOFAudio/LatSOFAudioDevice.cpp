@@ -3793,12 +3793,15 @@ bool LatSOFAudioDevice::initDSP() {
                   *(UInt32*)(d+16)=48000;    // fifo_fs
                   *(UInt16*)(d+24)=32; *(UInt16*)(d+26)=32; // fifo_bits, fifo_bits_b
                   *(UInt16*)(d+28)=40; *(UInt16*)(d+30)=60; // duty_min, duty_max
-                  *(UInt32*)(d+32)=1;        // LATITUDE FORK: 1 PDM controller (2 mics)
-                  *(UInt32*)(d+44)=400;      // wake_up_time (Linux data[24]=0x190)
+                  *(UInt32*)(d+32)=2;        // G8 STAGE 6: 2 PDM controllers (4 mics), Linux #542
+                  *(UInt32*)(d+44)=200;      // G8 STAGE 6: wake_up_time 200 ms, Linux #542 (0xc8)
                   // PDM0 at DMIC+72 (DAI_CONFIG offset 124)
                   UInt8 *p0=m+124;
                   *(UInt16*)(p0+0)=0; *(UInt16*)(p0+2)=1; *(UInt16*)(p0+4)=1; // id=0, mic_a=1, mic_b=1
-                  // LATITUDE FORK: PDM1 removed — this board has one PDM controller
+                  // G8 STAGE 6: PDM1 restored (id=1, mic_a=1, mic_b=1 at offset 148),
+                  // byte-identical to the G8's Linux DAI_CONFIG #542 (run 2 capture).
+                  UInt8 *p1=m+148;
+                  *(UInt16*)(p1+0)=1; *(UInt16*)(p1+2)=1; *(UInt16*)(p1+4)=1;
                   countIpc(sendIpc(m, 216)); }
                 { struct { UInt32 s,c,src,dst; } __attribute__((packed)) conn[] = {
                       {16, 0x30030000, PIPE3_DAI_ID, PIPE3_BUF0_ID},
@@ -5072,7 +5075,7 @@ IOReturn LatSOFAudioDevice::startCaptureGated() {
     // startPlaybackGated Step 2f (Linux hda-stream.c:624-637).
     if (ppCap) wr32(hdaBase, ppCap + PP_PPCTL,
                     rd32(hdaBase, ppCap + PP_PPCTL) & ~(1U << capIdx));
-    wr16(hdaBase, capSd + SD_REG_FMT, 0x0041); // 48kHz 32-bit 2ch
+    wr16(hdaBase, capSd + SD_REG_FMT, (UInt16)(0x0040 | (kLatSOF_CapChannels - 1))); // G8 STAGE 6: 48kHz 32-bit, CHAN = channels-1 (0x0043 = 4ch)
     if (ppCap) wr32(hdaBase, ppCap + PP_PPCTL,
                     rd32(hdaBase, ppCap + PP_PPCTL) | (1U << capIdx));
     wr8(hdaBase, capSd + 2, (UInt8)((capTag & 0xF) << 4));
@@ -5094,7 +5097,7 @@ IOReturn LatSOFAudioDevice::startCaptureGated() {
       pcm.frame_fmt = FRAME_S32;
       pcm.rate = 48000;
       pcm.stream_tag = (UInt16)capTag;
-      pcm.channels = kLatSOF_CapChannels;  // LATITUDE FORK: 2 (see .hpp)
+      pcm.channels = kLatSOF_CapChannels;  // G8 STAGE 6: 4 (see .hpp); Linux #559 sends 4
       pcm.sample_valid_bytes = 4;
       pcm.sample_container_bytes = 4;
       pcm.host_period_bytes = kLatSOF_CapBufferSize / 4;  // 4 periods per buffer
@@ -5256,7 +5259,7 @@ IOReturn LatSOFAudioDevice::stopCaptureGated() {
 UInt32 LatSOFAudioDevice::getCapturePosition() {
     if (!hwReady) return 0;
     UInt32 dpib = rd32(hdaBase, HDA_VS_SDXDPIB_XBASE + HDA_VS_SDXDPIB_XINTERVAL * (UInt32)capIdx);
-    return dpib / kLatSOF_CapBytesPerFrame;  // 8 bytes/frame (2ch S32)
+    return dpib / kLatSOF_CapBytesPerFrame;  // 16 bytes/frame (4ch S32)
 }
 
 // ==================== Public wrappers (serialize via commandGate) ====================

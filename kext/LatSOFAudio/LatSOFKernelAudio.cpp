@@ -21,7 +21,8 @@
 #include <IOKit/IOLib.h>
 
 #define kEngineSampleRate   48000
-#define kEngineChannels     2
+#define kEngineChannels     kLatSOF_CapChannels   // G8 STAGE 6: 4
+static_assert(kLatSOF_CapChannels == 4, "dcX1/dcY1 in LatSOFKernelAudio.hpp are sized for 4 channels");
 #define kEngineBitDepth     32
 #define kEngineFrames       kLatSOF_BufferFrames        // 16384, shared ring
 #define kWrapPollMS         100
@@ -90,7 +91,7 @@ bool LatSOFKernelAudioEngine::initWithOwner(LatSOFAudioDevice *o) {
     lastWrapFrame = 0;
     engineRunning = false;
     gainMilliDecibels = 30000;   // +30 dB ≈ the plugin's 32x software gain
-    dcX1[0] = dcX1[1] = dcY1[0] = dcY1[1] = 0.0f;
+    for (int c = 0; c < kLatSOF_CapChannels; c++) dcX1[c] = dcY1[c] = 0.0f;   // G8 STAGE 6
     dcNextFrame = kDCSeedPending;
     edgeMisses = notReadyPolls = preemptRejects = 0;
     AbsoluteTime zero = 0;
@@ -335,7 +336,7 @@ IOReturn LatSOFKernelAudioEngine::performAudioEngineStart() {
     IOReturn r = owner->engineStartCapture();
     if (r != kIOReturnSuccess) return r;
 
-    dcX1[0] = dcX1[1] = dcY1[0] = dcY1[1] = 0.0f;
+    for (int c = 0; c < kLatSOF_CapChannels; c++) dcX1[c] = dcY1[c] = 0.0f;   // G8 STAGE 6
     dcNextFrame = kDCSeedPending;
     // If capture was already running (isCapturing early-success — e.g. a
     // client retry after the wake window), DPIB is mid-ring: declare t0
@@ -537,7 +538,8 @@ IOReturn LatSOFKernelAudioEngine::convertInputSamples(const void *sampleBuf, voi
     if (dcNextFrame == kDCSeedPending)
         dcNextFrame = firstSampleFrame;
     bool contiguous = (firstSampleFrame == dcNextFrame);
-    float x1[2] = { dcX1[0], dcX1[1] }, y1[2] = { dcY1[0], dcY1[1] };
+    float x1[kEngineChannels], y1[kEngineChannels];   // G8 STAGE 6: per channel
+    for (UInt32 c = 0; c < kEngineChannels; c++) { x1[c] = dcX1[c]; y1[c] = dcY1[c]; }
 
     const float R = 0.98822f;   // ~90 Hz corner at 48 kHz, same as plugin
     for (UInt32 i = 0; i < numSampleFrames; i++) {
@@ -556,8 +558,7 @@ IOReturn LatSOFKernelAudioEngine::convertInputSamples(const void *sampleBuf, voi
         }
     }
     if (contiguous) {
-        dcX1[0] = x1[0]; dcX1[1] = x1[1];
-        dcY1[0] = y1[0]; dcY1[1] = y1[1];
+        for (UInt32 c = 0; c < kEngineChannels; c++) { dcX1[c] = x1[c]; dcY1[c] = y1[c]; }
         dcNextFrame = (firstSampleFrame + numSampleFrames) % kEngineFrames;
     }
     return kIOReturnSuccess;
