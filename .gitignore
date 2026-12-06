@@ -26,5 +26,8 @@ EFI/
 efi-configs/
 
 # ---- local artifacts ----
+# built by kext/build.sh; not shipped
+kext/latsof-default-input/latsof-default-input
+INSTALL/latsof-default-input/latsof-default-input
 *.wav
 ca-sample.txt

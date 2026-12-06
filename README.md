@@ -92,9 +92,9 @@ ioreg -l -w0 | grep -E 'FW-Ready|Topology'
 system_profiler SPAudioDataType | grep -A6 'LatSOF DMIC'
 ```
 
-The `INSTALL/LatSOFAudio.kext.zip` in this repository is the **upstream
-2-channel 1.0.0 build**, kept as upstream had it. Build from source to get the
-4-channel driver.
+This repository ships **no prebuilt binaries**. Upstream's prebuilt
+2-channel kext zip and the prebuilt `latsof-default-input` tool were removed;
+build both from source with `kext/build.sh` as shown above.
 
 ### Rollback
 
